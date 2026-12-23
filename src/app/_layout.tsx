@@ -1,18 +1,97 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { useEffect, useState } from "react";
+import { Stack } from "expo-router";
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+} from "@expo-google-fonts/inter";
+import { View, ActivityIndicator, StatusBar } from "react-native";
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { Colors } from "../theme";
+import { initializeDatabase } from "../database";
 
-SplashScreen.preventAutoHideAsync();
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+  });
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const [databaseReady, setDatabaseReady] = useState(false);
+  const [databaseError, setDatabaseError] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function setupDatabase() {
+      try {
+        await initializeDatabase();
+
+        if (isMounted) {
+          setDatabaseReady(true);
+          console.log("PLAYMARK SQLite berhasil diinisialisasi.");
+        }
+      } catch (error) {
+        console.error("Gagal menginisialisasi SQLite:", error);
+
+        if (isMounted) {
+          setDatabaseError(true);
+        }
+      }
+    }
+
+    setupDatabase();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  if (!fontsLoaded || !databaseReady) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: Colors.background.primary,
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        <ActivityIndicator size="large" color={Colors.gold.primary} />
+
+        {databaseError && (
+          <View style={{ marginTop: 15 }}>
+            <ActivityIndicator color="#D4776B" />
+          </View>
+        )}
+      </View>
+    );
+  }
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: "#101A17",
+      }}
+    >
+      <StatusBar barStyle="light-content" />
+
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: "none",
+          contentStyle: {
+            backgroundColor: "#101A17",
+          },
+          gestureEnabled: false,
+        }}
+      />
+    </View>
   );
 }
