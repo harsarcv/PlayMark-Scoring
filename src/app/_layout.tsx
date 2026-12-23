@@ -9,6 +9,7 @@ import {
   Inter_800ExtraBold,
 } from "@expo-google-fonts/inter";
 import { View, ActivityIndicator, StatusBar } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Colors } from "../theme";
 import { initializeDatabase } from "../database";
@@ -34,7 +35,6 @@ export default function RootLayout() {
 
         if (isMounted) {
           setDatabaseReady(true);
-          console.log("PLAYMARK SQLite berhasil diinisialisasi.");
         }
       } catch (error) {
         console.error("Gagal menginisialisasi SQLite:", error);
@@ -62,36 +62,31 @@ export default function RootLayout() {
           alignItems: "center",
         }}
       >
-        <ActivityIndicator size="large" color={Colors.gold.primary} />
-
-        {databaseError && (
-          <View style={{ marginTop: 15 }}>
-            <ActivityIndicator color="#D4776B" />
-          </View>
+        {databaseError ? (
+          <ActivityIndicator size="large" color="#D4776B" />
+        ) : (
+          <ActivityIndicator size="large" color={Colors.gold.primary} />
         )}
       </View>
     );
   }
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: "#101A17",
-      }}
-    >
-      <StatusBar barStyle="light-content" />
+    <SafeAreaProvider>
+      <View style={{ flex: 1, backgroundColor: "#101A17" }}>
+        <StatusBar barStyle="light-content" />
 
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          animation: "none",
-          contentStyle: {
-            backgroundColor: "#101A17",
-          },
-          gestureEnabled: false,
-        }}
-      />
-    </View>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: "none",
+            contentStyle: {
+              backgroundColor: "#101A17",
+            },
+            gestureEnabled: false,
+          }}
+        />
+      </View>
+    </SafeAreaProvider>
   );
 }

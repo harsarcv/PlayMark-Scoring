@@ -34,7 +34,8 @@ export async function initializeDatabase() {
       status TEXT NOT NULL DEFAULT 'active',
       duration INTEGER DEFAULT 0,
       started_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      ended_at TEXT
+      ended_at TEXT,
+      external_id TEXT
     );
 
     CREATE TABLE IF NOT EXISTS match_participants (
@@ -43,12 +44,8 @@ export async function initializeDatabase() {
       player_id INTEGER,
       participant_name TEXT NOT NULL,
       team_name TEXT,
-      FOREIGN KEY (match_id)
-        REFERENCES matches(id)
-        ON DELETE CASCADE,
-      FOREIGN KEY (player_id)
-        REFERENCES players(id)
-        ON DELETE SET NULL
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
+      FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE SET NULL
     );
 
     CREATE TABLE IF NOT EXISTS match_participant_members (
@@ -57,8 +54,7 @@ export async function initializeDatabase() {
       member_name TEXT NOT NULL,
       member_order INTEGER DEFAULT 0,
       FOREIGN KEY (participant_id)
-        REFERENCES match_participants(id)
-        ON DELETE CASCADE
+        REFERENCES match_participants(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS match_scores (
@@ -66,16 +62,18 @@ export async function initializeDatabase() {
       match_id INTEGER NOT NULL,
       participant_id INTEGER NOT NULL,
       score INTEGER NOT NULL DEFAULT 0,
-      FOREIGN KEY (match_id)
-        REFERENCES matches(id)
-        ON DELETE CASCADE,
+      FOREIGN KEY (match_id) REFERENCES matches(id) ON DELETE CASCADE,
       FOREIGN KEY (participant_id)
-        REFERENCES match_participants(id)
-        ON DELETE CASCADE
+        REFERENCES match_participants(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS active_match (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      payload TEXT NOT NULL,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
   `);
 
-  // Migrasi: menambahkan external_id untuk identitas unik pertandingan
   const columns = await db.getAllAsync<{ name: string }>(
     "PRAGMA table_info(matches)"
   );
@@ -86,21 +84,10 @@ export async function initializeDatabase() {
     );
   }
 
-  // Mencegah external_id duplikat
   await db.execAsync(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_matches_external_id
     ON matches(external_id);
   `);
 
-  // Memeriksa tabel database
-  const tables = await db.getAllAsync<{ name: string }>(
-    `SELECT name
-     FROM sqlite_master
-     WHERE type = 'table'
-     AND name NOT LIKE 'sqlite_%'
-     ORDER BY name;`
-  );
-
-  console.log("PLAYMARK DATABASE TABLES:", tables);
   console.log("PLAYMARK SQLite berhasil diinisialisasi.");
 }

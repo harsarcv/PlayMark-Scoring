@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   Pressable,
   Animated,
@@ -112,9 +113,11 @@ export default function SplashScreen() {
               },
             ]}
           >
-            <Text style={styles.logoLetter}>P</Text>
-
-            <View style={styles.logoDot} />
+            <Image
+              source={require("../../assets/images/playmark-icon.png")}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
           </Animated.View>
         </View>
 
@@ -239,28 +242,14 @@ const styles = StyleSheet.create({
     width: 112,
     height: 112,
     borderRadius: 32,
-    backgroundColor: Colors.background.card,
-    borderWidth: 1,
-    borderColor: Colors.gold.primary,
+    overflow: "hidden",
     justifyContent: "center",
     alignItems: "center",
   },
 
-  logoLetter: {
-    fontFamily: Typography.fontFamily.extraBold,
-    fontSize: 66,
-    color: Colors.emerald.light,
-    lineHeight: 78,
-  },
-
-  logoDot: {
-    position: "absolute",
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    backgroundColor: Colors.gold.primary,
-    top: 27,
-    right: 28,
+  logoImage: {
+    width: 112,
+    height: 112,
   },
 
   brand: {

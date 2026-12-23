@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const C = {
   background: "#101A17",
@@ -52,6 +53,7 @@ type MatchResultData = {
 
 export default function MatchResultScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ result?: string }>();
 
   const result: MatchResultData = useMemo(() => {
@@ -170,11 +172,7 @@ export default function MatchResultScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
-      >
-        {/* HEADER */}
+      <View style={[styles.stickyHeader, { paddingTop: insets.top + 12 }]}>
         <View style={styles.header}>
           <View style={styles.headerIcon}>
             <Ionicons name="trophy" size={25} color={C.softGold} />
@@ -188,7 +186,13 @@ export default function MatchResultScreen() {
             Berikut hasil akhir pertandinganmu.
           </Text>
         </View>
+      </View>
 
+      <ScrollView
+        style={styles.resultScroll}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+      >
         {/* MATCH INFORMATION */}
         <View style={styles.matchInfoCard}>
           <Text style={styles.matchName}>{result.matchName}</Text>
@@ -435,14 +439,26 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
+  stickyHeader: {
+    backgroundColor: C.background,
+    paddingHorizontal: 22,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+    zIndex: 20,
+    elevation: 10,
+  },
+  resultScroll: {
+    flex: 1,
+  },
   content: {
     paddingHorizontal: 22,
-    paddingTop: 65,
+    paddingTop: 22,
     paddingBottom: 45,
   },
   header: {
     alignItems: "center",
-    marginBottom: 28,
+    marginBottom: 0,
   },
   headerIcon: {
     width: 62,

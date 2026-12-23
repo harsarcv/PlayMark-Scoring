@@ -1,14 +1,17 @@
+import { useCallback, useState } from "react";
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   StatusBar,
   ScrollView,
   Pressable,
 } from "react-native";
-import { useRouter } from "expo-router";
-
+import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActiveMatch, getActiveMatch } from "../database";
 
 const COLORS = {
   background: "#101A17",
@@ -27,34 +30,65 @@ const COLORS = {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+
+  const [activeMatch, setActiveMatch] = useState<ActiveMatch | null>(null);
+
+  const loadActiveMatch = useCallback(async () => {
+    try {
+      const data = await getActiveMatch();
+      setActiveMatch(data);
+    } catch (error) {
+      console.error("Gagal mengambil pertandingan aktif:", error);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadActiveMatch();
+    }, [loadActiveMatch]),
+  );
+
+  const formatTime = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainingSeconds = seconds % 60;
+
+    return [hours, minutes, remainingSeconds]
+      .map((value) => String(value).padStart(2, "0"))
+      .join(":");
+  };
+
+  const getDuration = () => {
+    if (!activeMatch) return 0;
+
+    const running =
+      !activeMatch.isPaused && activeMatch.startedAt
+        ? Math.floor((Date.now() - activeMatch.startedAt) / 1000)
+        : 0;
+
+    return activeMatch.accumulatedSeconds + Math.max(0, running);
+  };
 
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {/* HEADER */}
+      <View style={[styles.stickyHeader, { paddingTop: insets.top + 16 }]}>
         <View style={styles.header}>
           <View style={styles.brandContainer}>
-            <View style={styles.logoBox}>
-              <Text style={styles.logoText}>P</Text>
-            </View>
-
-            <View>
+            <View style={{ alignItems: "center" }}>
               <Text style={styles.brand}>PLAYMARK</Text>
               <Text style={styles.tagline}>EVERY GAME. EVERY POINT.</Text>
             </View>
           </View>
-
-          <View style={styles.profileIcon}>
-            <Text style={styles.profileInitial}>P</Text>
-          </View>
         </View>
+      </View>
 
-        {/* HERO */}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
         <View style={styles.hero}>
           <View style={styles.heroLabel}>
             <View style={styles.onlineDot} />
@@ -71,17 +105,13 @@ export default function HomeScreen() {
           </Text>
 
           <Pressable
-            style={({ pressed }) => [
-              styles.startButton,
-              pressed && styles.buttonPressed,
-            ]}
+            style={styles.startButton}
             onPress={() => router.push("/game-selection" as any)}
           >
             <Text style={styles.startButtonText}>Mulai Pertandingan</Text>
           </Pressable>
         </View>
 
-        {/* ACTIVE MATCH */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View>
@@ -93,24 +123,88 @@ export default function HomeScreen() {
 
             <View style={styles.activeBadge}>
               <View style={styles.activeDot} />
-              <Text style={styles.activeBadgeText}>0 AKTIF</Text>
+              <Text style={styles.activeBadgeText}>
+                {activeMatch ? "1 AKTIF" : "0 AKTIF"}
+              </Text>
             </View>
           </View>
 
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIcon}>
-              <Text style={styles.emptyIconText}>◷</Text>
+          {activeMatch ? (
+            <Pressable
+              style={styles.activeMatchCard}
+              onPress={() => router.push("/match-session" as any)}
+            >
+              <View style={styles.activeMatchTop}>
+                <View style={styles.activeMatchIcon}>
+                  <Ionicons
+                    name="trophy-outline"
+                    size={22}
+                    color={COLORS.softGold}
+                  />
+                </View>
+
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.activeMatchName}>
+                    {activeMatch.matchName}
+                  </Text>
+                  <Text style={styles.activeMatchMeta}>
+                    {activeMatch.game} · {activeMatch.type}
+                  </Text>
+                </View>
+
+                <Ionicons
+                  name="chevron-forward"
+                  size={19}
+                  color={COLORS.softGold}
+                />
+              </View>
+
+              <View style={styles.activeMatchFooter}>
+                <View style={styles.durationContainer}>
+                  <Ionicons
+                    name="time-outline"
+                    size={16}
+                    color={COLORS.softGold}
+                  />
+                  <Text style={styles.durationText}>
+                    {formatTime(getDuration())}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.statusBadge,
+                    activeMatch.isPaused && styles.pausedBadge,
+                  ]}
+                >
+                  <Text style={styles.statusText}>
+                    {activeMatch.isPaused ? "DIJEDA" : "BERLANGSUNG"}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.resumeButton}>
+                <Text style={styles.resumeButtonText}>
+                  Lanjutkan Pertandingan
+                </Text>
+                <Ionicons name="arrow-forward" size={16} color={COLORS.text} />
+              </View>
+            </Pressable>
+          ) : (
+            <View style={styles.emptyCard}>
+              <View style={styles.emptyIcon}>
+                <Text style={styles.emptyIconText}>◷</Text>
+              </View>
+
+              <Text style={styles.emptyTitle}>Belum Ada Pertandingan</Text>
+
+              <Text style={styles.emptyDescription}>
+                Pertandingan yang sedang berlangsung akan muncul di sini.
+              </Text>
             </View>
-
-            <Text style={styles.emptyTitle}>Belum Ada Pertandingan</Text>
-
-            <Text style={styles.emptyDescription}>
-              Pertandingan yang sedang berlangsung akan muncul di sini.
-            </Text>
-          </View>
+          )}
         </View>
 
-        {/* LAST MATCH */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <View>
@@ -130,23 +224,19 @@ export default function HomeScreen() {
               <Text style={styles.emptyIconText}>▤</Text>
             </View>
 
-            <Text style={styles.emptyTitle}>Belum Ada Riwayat</Text>
+            <Text style={styles.emptyTitle}>Lihat Riwayat Pertandingan</Text>
 
             <Text style={styles.emptyDescription}>
-              Hasil pertandingan yang sudah selesai akan tersimpan di sini.
+              Semua pertandingan yang sudah selesai tersimpan di riwayat.
             </Text>
           </View>
         </View>
 
-        {/* QUICK ACCESS */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Akses Cepat</Text>
 
           <Pressable
-            style={({ pressed }) => [
-              styles.quickCard,
-              pressed && styles.quickCardPressed,
-            ]}
+            style={styles.quickCard}
             onPress={() => router.push("/history" as any)}
           >
             <View style={styles.quickIcon}>
@@ -159,6 +249,7 @@ export default function HomeScreen() {
                 Lihat semua pertandingan sebelumnya
               </Text>
             </View>
+
             <Ionicons name="chevron-forward" size={14} color="#E0C786" />
           </Pressable>
         </View>
@@ -170,18 +261,22 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      {/* BOTTOM NAVIGATION */}
-      <View style={styles.bottomNav}>
+      <View
+        style={[
+          styles.bottomNav,
+          { height: 68 + insets.bottom, paddingBottom: insets.bottom + 8 },
+        ]}
+      >
         <Pressable style={styles.navItem}>
-          <Text style={styles.navIconActive}>⌂</Text>
-          <Text style={styles.navTextActive}>Beranda</Text>
+          <Ionicons name="home" size={21} color={COLORS.lightEmerald} />
+          <Text style={styles.activeNavText}>Beranda</Text>
         </Pressable>
 
         <Pressable
           style={styles.navItem}
           onPress={() => router.push("/history" as any)}
         >
-          <Text style={styles.navIcon}>◷</Text>
+          <Ionicons name="time-outline" size={21} color={COLORS.muted} />
           <Text style={styles.navText}>Riwayat</Text>
         </Pressable>
       </View>
@@ -190,40 +285,33 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  container: { flex: 1, backgroundColor: COLORS.background },
+  scrollContent: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 120 },
+  stickyHeader: {
     backgroundColor: COLORS.background,
-  },
-  scrollContent: {
     paddingHorizontal: 22,
-    paddingTop: 58,
-    paddingBottom: 110,
+    zIndex: 10,
+    elevation: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
   header: {
-    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 42,
+    justifyContent: "center",
+    marginBottom: 20,
   },
-  brandContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 11,
-  },
+  brandContainer: { flexDirection: "row", alignItems: "center", gap: 11 },
   logoBox: {
     width: 42,
     height: 42,
     borderRadius: 13,
-    backgroundColor: COLORS.emerald,
+    overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: COLORS.lightEmerald,
   },
-  logoText: {
-    color: COLORS.text,
-    fontSize: 25,
-    fontWeight: "800",
+  logoImage: {
+    width: 42,
+    height: 42,
   },
   brand: {
     color: COLORS.text,
@@ -247,11 +335,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  profileInitial: {
-    color: COLORS.softGold,
-    fontSize: 15,
-    fontWeight: "700",
-  },
+  profileInitial: { color: COLORS.softGold, fontSize: 15, fontWeight: "700" },
   hero: {
     backgroundColor: COLORS.secondary,
     borderRadius: 24,
@@ -286,9 +370,7 @@ const styles = StyleSheet.create({
     lineHeight: 38,
     letterSpacing: -0.8,
   },
-  heroHighlight: {
-    color: COLORS.softGold,
-  },
+  heroHighlight: { color: COLORS.softGold },
   heroDescription: {
     color: COLORS.secondaryText,
     fontSize: 13,
@@ -300,35 +382,12 @@ const styles = StyleSheet.create({
     height: 54,
     backgroundColor: COLORS.emerald,
     borderRadius: 14,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
     paddingHorizontal: 16,
   },
-  startButtonIcon: {
-    color: COLORS.text,
-    fontSize: 23,
-    fontWeight: "400",
-  },
-  startButtonText: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: "700",
-    flex: 1,
-    textAlign: "center",
-  },
-  startButtonArrow: {
-    color: COLORS.softGold,
-    fontSize: 20,
-  },
-  buttonPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.98 }],
-  },
-  section: {
-    marginBottom: 32,
-  },
+  startButtonText: { color: COLORS.text, fontSize: 14, fontWeight: "700" },
+  section: { marginBottom: 32 },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -336,16 +395,8 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     gap: 8,
   },
-  sectionTitle: {
-    color: COLORS.text,
-    fontSize: 17,
-    fontWeight: "700",
-  },
-  sectionSubtitle: {
-    color: COLORS.muted,
-    fontSize: 11,
-    marginTop: 5,
-  },
+  sectionTitle: { color: COLORS.text, fontSize: 17, fontWeight: "700" },
+  sectionSubtitle: { color: COLORS.muted, fontSize: 11, marginTop: 5 },
   activeBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -383,16 +434,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 14,
   },
-  emptyIconText: {
-    color: COLORS.softGold,
-    fontSize: 25,
-    paddingBottom: 4,
-  },
-  emptyTitle: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: "700",
-  },
+  emptyIconText: { color: COLORS.softGold, fontSize: 25, paddingBottom: 4 },
+  emptyTitle: { color: COLORS.text, fontSize: 14, fontWeight: "700" },
   emptyDescription: {
     color: COLORS.muted,
     fontSize: 11,
@@ -401,11 +444,55 @@ const styles = StyleSheet.create({
     marginTop: 7,
     maxWidth: 245,
   },
-  seeAll: {
-    color: COLORS.softGold,
-    fontSize: 11,
-    fontWeight: "600",
+  activeMatchCard: {
+    backgroundColor: COLORS.secondary,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.lightEmerald,
+    padding: 16,
   },
+  activeMatchTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  activeMatchIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: COLORS.elevated,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  activeMatchName: { color: COLORS.text, fontSize: 14, fontWeight: "700" },
+  activeMatchMeta: { color: COLORS.muted, fontSize: 10, marginTop: 5 },
+  activeMatchFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 17,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  durationContainer: { flexDirection: "row", alignItems: "center", gap: 7 },
+  durationText: { color: COLORS.softGold, fontSize: 13, fontWeight: "700" },
+  statusBadge: {
+    backgroundColor: "#294D3A",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  pausedBadge: { backgroundColor: "#2E281B" },
+  statusText: { color: COLORS.lightEmerald, fontSize: 9, fontWeight: "700" },
+  resumeButton: {
+    marginTop: 15,
+    height: 43,
+    borderRadius: 11,
+    backgroundColor: COLORS.emerald,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  resumeButtonText: { color: COLORS.text, fontSize: 12, fontWeight: "700" },
+  seeAll: { color: COLORS.softGold, fontSize: 11, fontWeight: "600" },
   quickCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -417,9 +504,6 @@ const styles = StyleSheet.create({
     marginTop: 14,
     gap: 13,
   },
-  quickCardPressed: {
-    backgroundColor: COLORS.card,
-  },
   quickIcon: {
     width: 42,
     height: 42,
@@ -428,73 +512,39 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  quickIconText: {
-    color: COLORS.softGold,
-    fontSize: 23,
-    paddingBottom: 4,
-  },
-  quickContent: {
-    flex: 1,
-  },
-  quickTitle: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  quickDescription: {
-    color: COLORS.muted,
-    fontSize: 10,
-    marginTop: 5,
-  },
-  quickArrow: {
-    color: COLORS.secondaryText,
-    fontSize: 20,
-  },
-  footer: {
-    alignItems: "center",
-    marginTop: 4,
-  },
-  footerText: {
-    color: COLORS.muted,
-    fontSize: 9,
-    letterSpacing: 1.2,
-  },
+  quickIconText: { color: COLORS.softGold, fontSize: 23, paddingBottom: 4 },
+  quickContent: { flex: 1 },
+  quickTitle: { color: COLORS.text, fontSize: 13, fontWeight: "700" },
+  quickDescription: { color: COLORS.muted, fontSize: 10, marginTop: 5 },
+  footer: { alignItems: "center", marginTop: 4 },
+  footerText: { color: COLORS.muted, fontSize: 9, letterSpacing: 1.2 },
   bottomNav: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
-    height: 76,
-    backgroundColor: COLORS.secondary,
+    flexDirection: "row",
+    backgroundColor: "#17241F",
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    flexDirection: "row",
+    paddingTop: 10,
     justifyContent: "space-around",
     alignItems: "center",
-    paddingBottom: 8,
+    zIndex: 20,
+    elevation: 12,
   },
   navItem: {
     alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    width: 90,
-  },
-  navIconActive: {
-    color: COLORS.softGold,
-    fontSize: 25,
-  },
-  navIcon: {
-    color: COLORS.muted,
-    fontSize: 23,
-  },
-  navTextActive: {
-    color: COLORS.softGold,
-    fontSize: 10,
-    fontWeight: "700",
+    gap: 5,
+    minWidth: 80,
   },
   navText: {
     color: COLORS.muted,
-    fontSize: 10,
-    fontWeight: "500",
+    fontSize: 11,
+  },
+  activeNavText: {
+    color: COLORS.lightEmerald,
+    fontSize: 11,
+    fontWeight: "700",
   },
 });

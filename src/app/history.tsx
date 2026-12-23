@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   getMatchHistory,
@@ -60,6 +61,7 @@ function formatDate(dateString: string | null) {
 }
 
 export default function HistoryScreen() {
+  const insets = useSafeAreaInsets();
   const [matches, setMatches] = useState<MatchHistoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [openingId, setOpeningId] = useState<number | null>(null);
@@ -237,20 +239,21 @@ export default function HistoryScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.eyebrow}>PLAYMARK</Text>
-          <Text style={styles.title}>Riwayat Pertandingan</Text>
-          <Text style={styles.subtitle}>
-            Semua pertandingan yang pernah kamu mainkan.
-          </Text>
+      <View style={[styles.stickyTop, { paddingTop: insets.top }]}>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.title}>Riwayat Pertandingan</Text>
+            <Text style={styles.subtitle}>
+              Semua pertandingan yang pernah kamu mainkan.
+            </Text>
+          </View>
         </View>
-      </View>
 
-      <View style={styles.contentHeader}>
-        <Text style={styles.sectionTitle}>Semua Pertandingan</Text>
+        <View style={styles.contentHeader}>
+          <Text style={styles.sectionTitle}>Semua Pertandingan</Text>
 
-        <Text style={styles.countText}>{matches.length} pertandingan</Text>
+          <Text style={styles.countText}>{matches.length} pertandingan</Text>
+        </View>
       </View>
 
       {loading ? (
@@ -301,7 +304,12 @@ export default function HistoryScreen() {
         />
       )}
 
-      <View style={styles.bottomNav}>
+      <View
+        style={[
+          styles.bottomNav,
+          { height: 68 + insets.bottom, paddingBottom: insets.bottom + 8 },
+        ]}
+      >
         <Pressable
           style={styles.navItem}
           onPress={() => router.replace("/home")}
@@ -340,10 +348,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
+  stickyTop: {
+    backgroundColor: C.background,
+    zIndex: 10,
+    elevation: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
   header: {
     paddingHorizontal: 24,
-    paddingTop: 28,
-    paddingBottom: 24,
+    paddingTop: 8,
+    paddingBottom: 18,
   },
   eyebrow: {
     color: C.lightEmerald,
@@ -381,7 +396,8 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingTop: 14,
+    paddingBottom: 100,
     gap: 12,
   },
   matchCard: {
@@ -536,13 +552,19 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   bottomNav: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
     flexDirection: "row",
-    backgroundColor: C.surface,
+    backgroundColor: "#17241F",
     borderTopWidth: 1,
     borderTopColor: C.border,
-    paddingTop: 12,
-    paddingBottom: 20,
+    paddingTop: 10,
     justifyContent: "space-around",
+    alignItems: "center",
+    zIndex: 20,
+    elevation: 12,
   },
   navItem: {
     alignItems: "center",

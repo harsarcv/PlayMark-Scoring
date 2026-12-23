@@ -1,37 +1,36 @@
+
 {
   "expo": {
     "name": "PLAYMARK",
     "slug": "PLAYMARK",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/playmark-icon.png",
     "scheme": "playmark",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#101A17",
+        "foregroundImage": "./assets/images/playmark-icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.harsarcv.PLAYMARK"
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/images/playmark-icon.png"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#101A17",
+          "image": "./assets/images/playmark-splash.png",
+          "imageWidth": 220
         }
       ],
       "expo-font",
