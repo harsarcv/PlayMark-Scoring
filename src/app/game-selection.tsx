@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const C = {
   background: "#101A17",
@@ -87,6 +88,7 @@ const categories = ["Semua", "Olahraga", "Permainan", "Lainnya"];
 
 export default function GameSelectionScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Semua");
@@ -130,7 +132,7 @@ export default function GameSelectionScreen() {
       <StatusBar barStyle="light-content" />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={21} color={C.text} />
         </Pressable>
@@ -294,7 +296,9 @@ export default function GameSelectionScreen() {
       </ScrollView>
 
       {/* BOTTOM ACTION */}
-      <View style={styles.bottomContainer}>
+      <View
+        style={[styles.bottomContainer, { paddingBottom: insets.bottom + 16 }]}
+      >
         <View style={styles.selectionInfo}>
           <View style={styles.selectionTextContainer}>
             <Text style={styles.selectionLabel}>Permainan dipilih</Text>
@@ -338,7 +342,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 22,
-    paddingTop: 58,
+    paddingTop: 12,
     paddingBottom: 20,
     gap: 15,
   },
@@ -367,7 +371,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 22,
-    paddingBottom: 230,
+    paddingBottom: 250,
   },
   searchContainer: {
     height: 50,
@@ -534,7 +538,7 @@ const styles = StyleSheet.create({
     borderTopColor: C.border,
     paddingHorizontal: 22,
     paddingTop: 15,
-    paddingBottom: 30,
+    paddingBottom: 16,
   },
   selectionInfo: {
     flexDirection: "row",

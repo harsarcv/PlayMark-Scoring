@@ -9,6 +9,7 @@ import {
   Alert,
   useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import ViewShot from "react-native-view-shot";
@@ -42,6 +43,7 @@ export default function ExportResultScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { width: screenWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
   const posterRef = useRef<any>(null);
 
@@ -63,31 +65,29 @@ export default function ExportResultScreen() {
 
   const scores: Record<string, number> = result.scores || {};
 
-  // Urutan skor diacak hanya sekali selama data pertandingan tidak berubah.
-  // Peserta dengan skor sama tetap mendapat peringkat unik.
+  // Urutkan berdasarkan skor; jika seri, pertahankan urutan peserta dari data.
+  // Setiap peserta tetap mendapat peringkat unik dan berurutan.
   const sortedScores: ScoreEntry[] = useMemo(() => {
-    const entries = Object.entries(scores)
+    return Object.entries(scores)
       .map(([name, score]) => ({
         name,
         score: Number(score) || 0,
         points: (Number(score) || 0) * 500,
         rank: 0,
-        tieBreaker: Math.random(),
       }))
-      .sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        return a.tieBreaker - b.tieBreaker;
-      });
-
-    return entries.map(({ tieBreaker, ...item }, index) => ({
-      ...item,
-      rank: index + 1,
-    }));
+      .sort((a, b) => b.score - a.score)
+      .map((item, index) => ({
+        ...item,
+        rank: index + 1,
+      }));
   }, [params.result]);
 
-  // Karena peringkat selalu unik, hanya peserta pertama yang menjadi pemenang.
-  const winners = sortedScores.length > 0 ? [sortedScores[0]] : [];
-  const isDraw = false;
+  // Skor tertinggi yang sama tetap dinyatakan seri, meskipun rank unik.
+  const winners =
+    sortedScores.length > 0
+      ? sortedScores.filter((item) => item.score === sortedScores[0].score)
+      : [];
+  const isDraw = winners.length > 1;
 
   const posterWidth = orientation === "portrait" ? 360 : 640;
 
@@ -320,10 +320,7 @@ export default function ExportResultScreen() {
             {topThree.map((item, index) => (
               <View
                 key={`${item.name}-${index}`}
-                style={[
-                  styles.landscapeTopCard,
-                  item.rank === 1 && styles.landscapeFirstCard,
-                ]}
+                style={styles.landscapeTopCard}
               >
                 <View
                   style={[
@@ -360,7 +357,9 @@ export default function ExportResultScreen() {
             ))}
           </View>
         ) : (
-          <Text style={styles.landscapeEmptyText}>Belum ada skor peserta.</Text>
+          <Text style={styles.landscapeEmptyText}>
+            Belum ada peserta lain di podium.
+          </Text>
         )}
       </View>
     );
@@ -568,7 +567,7 @@ export default function ExportResultScreen() {
       <StatusBar barStyle="light-content" />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={20} color={C.text} />
         </Pressable>
@@ -583,7 +582,10 @@ export default function ExportResultScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 28 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* ORIENTATION */}

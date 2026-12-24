@@ -7,11 +7,12 @@ import {
   TextInput,
   Pressable,
   StatusBar,
-  Alert,
   Keyboard,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import ConfirmModal from "../components/ui/ConfirmModal";
 
 const C = {
   background: "#101A17",
@@ -37,6 +38,7 @@ type Team = {
 
 export default function MatchSetupScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const params = useLocalSearchParams<{
     game?: string;
@@ -47,6 +49,21 @@ export default function MatchSetupScreen() {
   const gameType = params.type || "Umum";
 
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [notice, setNotice] = useState({
+    visible: false,
+    title: "",
+    message: "",
+    icon: "alert-circle-outline" as keyof typeof Ionicons.glyphMap,
+  });
+
+  const showNotice = (
+    title: string,
+    message: string,
+    icon: keyof typeof Ionicons.glyphMap = "alert-circle-outline",
+  ) => {
+    Keyboard.dismiss();
+    setNotice({ visible: true, title, message, icon });
+  };
 
   const [matchName, setMatchName] = useState("");
   const [mode, setMode] = useState<"individual" | "team">("individual");
@@ -85,12 +102,20 @@ export default function MatchSetupScreen() {
     if (!name) return;
 
     if (players.length >= 6) {
-      Alert.alert("Batas Pemain", "Mode Individu maksimal 6 pemain.");
+      showNotice(
+        "Batas Pemain",
+        "Mode Individu maksimal 6 pemain.",
+        "people-outline",
+      );
       return;
     }
 
     if (players.some((player) => player.toLowerCase() === name.toLowerCase())) {
-      Alert.alert("Nama Sudah Digunakan", "Gunakan nama pemain yang berbeda.");
+      showNotice(
+        "Nama Sudah Digunakan",
+        "Gunakan nama pemain yang berbeda.",
+        "person-outline",
+      );
       return;
     }
 
@@ -123,13 +148,23 @@ export default function MatchSetupScreen() {
 
   const removeTeam = (id: number) => {
     if (teams.length <= 2) {
-      Alert.alert("Minimal Tim", "Pertandingan membutuhkan minimal 2 tim.");
+      showNotice(
+        "Minimal Tim",
+        "Pertandingan membutuhkan minimal 2 tim.",
+        "people-outline",
+      );
       return;
     }
 
+    const removedIndex = teams.findIndex((team) => team.id === id);
+
     setTeams((current) => current.filter((team) => team.id !== id));
 
-    setSelectedTeam(0);
+    setSelectedTeam((current) => {
+      if (current > removedIndex) return current - 1;
+      if (current === removedIndex) return Math.max(0, current - 1);
+      return current;
+    });
   };
 
   // TAMBAH ANGGOTA TIM
@@ -145,9 +180,10 @@ export default function MatchSetupScreen() {
     );
 
     if (alreadyExists) {
-      Alert.alert(
+      showNotice(
         "Pemain Sudah Terdaftar",
         "Pemain hanya boleh berada dalam satu tim.",
+        "person-remove-outline",
       );
       return;
     }
@@ -185,29 +221,39 @@ export default function MatchSetupScreen() {
     Keyboard.dismiss();
 
     if (mode === "individual" && players.length < 2) {
-      Alert.alert(
+      showNotice(
         "Pemain Belum Cukup",
         "Tambahkan minimal 2 pemain untuk memulai pertandingan.",
+        "people-outline",
       );
       return;
     }
 
     if (mode === "team") {
       if (teams.length < 2) {
-        Alert.alert("Tim Belum Cukup", "Minimal harus ada 2 tim.");
+        showNotice(
+          "Tim Belum Cukup",
+          "Minimal harus ada 2 tim.",
+          "people-outline",
+        );
         return;
       }
 
       if (teams.some((team) => team.members.length === 0)) {
-        Alert.alert(
+        showNotice(
           "Anggota Tim Belum Lengkap",
           "Setiap tim harus memiliki minimal 1 anggota.",
+          "person-add-outline",
         );
         return;
       }
 
       if (teams.some((team) => !team.name.trim())) {
-        Alert.alert("Nama Tim Kosong", "Setiap tim harus memiliki nama.");
+        showNotice(
+          "Nama Tim Kosong",
+          "Setiap tim harus memiliki nama.",
+          "create-outline",
+        );
         return;
       }
     }
@@ -230,7 +276,7 @@ export default function MatchSetupScreen() {
       <StatusBar barStyle="light-content" />
 
       {/* HEADER */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Pressable style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={21} color={C.text} />
         </Pressable>
@@ -246,7 +292,10 @@ export default function MatchSetupScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: 230 + insets.bottom },
+        ]}
       >
         {/* INFORMASI PERMAINAN */}
         <View style={styles.gameCard}>
@@ -530,7 +579,12 @@ export default function MatchSetupScreen() {
 
       {/* TOMBOL MULAI - SEMBUNYI SAAT KEYBOARD MUNCUL */}
       {!keyboardVisible && (
-        <View style={styles.bottomContainer}>
+        <View
+          style={[
+            styles.bottomContainer,
+            { paddingBottom: insets.bottom + 16 },
+          ]}
+        >
           <View style={styles.bottomInfo}>
             <Text style={styles.bottomLabel}>Persiapan Pertandingan</Text>
 
@@ -554,6 +608,20 @@ export default function MatchSetupScreen() {
           </Pressable>
         </View>
       )}
+      <ConfirmModal
+        visible={notice.visible}
+        title={notice.title}
+        message={notice.message}
+        icon={notice.icon}
+        confirmText="Mengerti"
+        showCancel={false}
+        onCancel={() =>
+          setNotice((current) => ({ ...current, visible: false }))
+        }
+        onConfirm={() =>
+          setNotice((current) => ({ ...current, visible: false }))
+        }
+      />
     </View>
   );
 }
@@ -568,7 +636,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 15,
     paddingHorizontal: 22,
-    paddingTop: 58,
+    paddingTop: 12,
     paddingBottom: 20,
   },
   backButton: {
@@ -593,7 +661,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 22,
-    paddingBottom: 210,
+    paddingBottom: 230,
   },
   gameCard: {
     flexDirection: "row",
@@ -878,7 +946,7 @@ const styles = StyleSheet.create({
     borderTopColor: C.border,
     paddingHorizontal: 22,
     paddingTop: 15,
-    paddingBottom: 30,
+    paddingBottom: 16,
   },
   bottomInfo: {
     marginBottom: 12,

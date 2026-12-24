@@ -2,7 +2,6 @@ import { useCallback, useState } from "react";
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   StatusBar,
   ScrollView,
@@ -11,7 +10,13 @@ import {
 import { useFocusEffect, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActiveMatch, getActiveMatch } from "../database";
+import {
+  ActiveMatch,
+  MatchHistoryItem,
+  getActiveMatch,
+  getMatchHistory,
+  getMatchById,
+} from "../database/matches";
 
 const COLORS = {
   background: "#101A17",
@@ -33,20 +38,27 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
 
   const [activeMatch, setActiveMatch] = useState<ActiveMatch | null>(null);
+  const [latestMatch, setLatestMatch] = useState<MatchHistoryItem | null>(null);
+  const [openingLatest, setOpeningLatest] = useState(false);
 
-  const loadActiveMatch = useCallback(async () => {
+  const loadHomeData = useCallback(async () => {
     try {
-      const data = await getActiveMatch();
-      setActiveMatch(data);
+      const [activeData, historyData] = await Promise.all([
+        getActiveMatch(),
+        getMatchHistory(),
+      ]);
+
+      setActiveMatch(activeData);
+      setLatestMatch(historyData[0] ?? null);
     } catch (error) {
-      console.error("Gagal mengambil pertandingan aktif:", error);
+      console.error("Gagal mengambil data beranda:", error);
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
-      loadActiveMatch();
-    }, [loadActiveMatch]),
+      loadHomeData();
+    }, [loadHomeData]),
   );
 
   const formatTime = (seconds: number) => {
@@ -68,6 +80,42 @@ export default function HomeScreen() {
         : 0;
 
     return activeMatch.accumulatedSeconds + Math.max(0, running);
+  };
+
+  const formatMatchDate = (dateString: string | null) => {
+    if (!dateString) return "Tanggal tidak tersedia";
+
+    const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return "Tanggal tidak tersedia";
+
+    return date.toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  };
+
+  const openLatestMatch = async () => {
+    if (!latestMatch || openingLatest) return;
+
+    try {
+      setOpeningLatest(true);
+      const result = await getMatchById(latestMatch.id);
+
+      if (!result) {
+        console.warn("Detail pertandingan terakhir tidak ditemukan.");
+        return;
+      }
+
+      router.push({
+        pathname: "/match-result" as any,
+        params: { result: JSON.stringify(result) },
+      });
+    } catch (error) {
+      console.error("Gagal membuka pertandingan terakhir:", error);
+    } finally {
+      setOpeningLatest(false);
+    }
   };
 
   return (
@@ -219,39 +267,81 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIcon}>
-              <Text style={styles.emptyIconText}>▤</Text>
-            </View>
+          {latestMatch ? (
+            <Pressable
+              style={styles.latestMatchCard}
+              onPress={openLatestMatch}
+              disabled={openingLatest}
+            >
+              <View style={styles.latestMatchTop}>
+                <View style={styles.latestMatchIcon}>
+                  <Ionicons
+                    name={
+                      latestMatch.status === "cancelled"
+                        ? "close-circle-outline"
+                        : "trophy-outline"
+                    }
+                    size={21}
+                    color={COLORS.softGold}
+                  />
+                </View>
 
-            <Text style={styles.emptyTitle}>Lihat Riwayat Pertandingan</Text>
+                <View style={styles.latestMatchInfo}>
+                  <Text style={styles.latestMatchName} numberOfLines={1}>
+                    {latestMatch.match_name}
+                  </Text>
+                  <Text style={styles.latestMatchMeta} numberOfLines={1}>
+                    {latestMatch.game_name}
+                    {latestMatch.game_type ? ` · ${latestMatch.game_type}` : ""}
+                  </Text>
+                </View>
 
-            <Text style={styles.emptyDescription}>
-              Semua pertandingan yang sudah selesai tersimpan di riwayat.
-            </Text>
-          </View>
-        </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={COLORS.softGold}
+                />
+              </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Akses Cepat</Text>
+              <View style={styles.latestMatchFooter}>
+                <Text style={styles.latestMatchDate}>
+                  {formatMatchDate(latestMatch.ended_at)}
+                </Text>
+                <View
+                  style={[
+                    styles.latestStatusBadge,
+                    latestMatch.status === "cancelled" &&
+                      styles.latestCancelledBadge,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.latestStatusText,
+                      latestMatch.status === "cancelled" &&
+                        styles.latestCancelledText,
+                    ]}
+                  >
+                    {latestMatch.status === "cancelled"
+                      ? "DIBATALKAN"
+                      : "SELESAI"}
+                  </Text>
+                </View>
+              </View>
+            </Pressable>
+          ) : (
+            <View style={styles.emptyCard}>
+              <View style={styles.emptyIcon}>
+                <Text style={styles.emptyIconText}>▤</Text>
+              </View>
 
-          <Pressable
-            style={styles.quickCard}
-            onPress={() => router.push("/history" as any)}
-          >
-            <View style={styles.quickIcon}>
-              <Text style={styles.quickIconText}>◷</Text>
-            </View>
+              <Text style={styles.emptyTitle}>Belum Ada Pertandingan</Text>
 
-            <View style={styles.quickContent}>
-              <Text style={styles.quickTitle}>Riwayat Pertandingan</Text>
-              <Text style={styles.quickDescription}>
-                Lihat semua pertandingan sebelumnya
+              <Text style={styles.emptyDescription}>
+                Pertandingan yang sudah selesai atau dibatalkan akan muncul di
+                sini.
               </Text>
             </View>
-
-            <Ionicons name="chevron-forward" size={14} color="#E0C786" />
-          </Pressable>
+          )}
         </View>
 
         <View style={styles.footer}>
@@ -492,6 +582,69 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   resumeButtonText: { color: COLORS.text, fontSize: 12, fontWeight: "700" },
+  latestMatchCard: {
+    backgroundColor: COLORS.secondary,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 16,
+  },
+  latestMatchTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  latestMatchIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    backgroundColor: COLORS.elevated,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  latestMatchInfo: {
+    flex: 1,
+  },
+  latestMatchName: {
+    color: COLORS.text,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  latestMatchMeta: {
+    color: COLORS.muted,
+    fontSize: 10,
+    marginTop: 5,
+  },
+  latestMatchFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 15,
+    paddingTop: 13,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  latestMatchDate: {
+    color: COLORS.secondaryText,
+    fontSize: 10,
+  },
+  latestStatusBadge: {
+    backgroundColor: "#294D3A",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  latestCancelledBadge: {
+    backgroundColor: "#382220",
+  },
+  latestStatusText: {
+    color: COLORS.lightEmerald,
+    fontSize: 9,
+    fontWeight: "700",
+  },
+  latestCancelledText: {
+    color: "#D4776B",
+  },
   seeAll: { color: COLORS.softGold, fontSize: 11, fontWeight: "600" },
   quickCard: {
     flexDirection: "row",

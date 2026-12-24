@@ -126,25 +126,9 @@ export default function MatchResultScreen() {
 
   const isDraw = winners.length > 1;
 
-  const getRank = (index: number) => {
-    if (index === 0) return 1;
-
-    if (leaderboard[index].score === leaderboard[index - 1].score) {
-      let previousIndex = index - 1;
-
-      while (
-        previousIndex > 0 &&
-        leaderboard[previousIndex].score ===
-          leaderboard[previousIndex - 1].score
-      ) {
-        previousIndex--;
-      }
-
-      return previousIndex + 1;
-    }
-
-    return index + 1;
-  };
+  // Setiap peserta mendapat peringkat unik dan berurutan,
+  // meskipun ada peserta dengan skor yang sama.
+  const getRank = (index: number) => index + 1;
 
   const getMedal = (rank: number) => {
     if (rank === 1) return C.gold;
@@ -191,7 +175,10 @@ export default function MatchResultScreen() {
       <ScrollView
         style={styles.resultScroll}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: insets.bottom + 28 },
+        ]}
       >
         {/* MATCH INFORMATION */}
         <View style={styles.matchInfoCard}>

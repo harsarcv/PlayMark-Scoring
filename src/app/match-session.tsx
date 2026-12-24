@@ -13,7 +13,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActiveMatch, getActiveMatch, saveActiveMatch } from "../database";
+import {
+  ActiveMatch,
+  getActiveMatch,
+  saveActiveMatch,
+  saveCompletedMatch,
+  deleteActiveMatch,
+} from "../database/matches";
 
 import ConfirmModal from "../components/ui/ConfirmModal";
 
@@ -67,6 +73,18 @@ export default function MatchSessionScreen() {
 
   const sessionRef = useRef<ActiveMatch | null>(null);
   const initializedRef = useRef(false);
+  const finishingRef = useRef(false);
+  const activeSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const queueActiveSave = (match: ActiveMatch) => {
+    activeSaveQueueRef.current = activeSaveQueueRef.current
+      .catch((error) => {
+        console.error("Penyimpanan sesi sebelumnya gagal:", error);
+      })
+      .then(() => saveActiveMatch(match));
+
+    return activeSaveQueueRef.current;
+  };
 
   const game = params.game || "Permainan";
   const gameType = params.type || "Umum";
@@ -91,6 +109,15 @@ export default function MatchSessionScreen() {
       : (participants as string[]);
 
   const scores = session?.scores ?? {};
+
+  // Saat dibuka dari Home, parameter route kosong. Gunakan data sesi SQLite
+  // sebagai sumber utama peserta dan mode pertandingan.
+  const currentMode = session?.mode ?? mode;
+  const currentParticipants = session?.participants ?? participants;
+  const currentTargets =
+    currentMode === "team"
+      ? (currentParticipants as Team[]).map((team) => team.name)
+      : (currentParticipants as string[]);
 
   const updateSession = (next: ActiveMatch) => {
     sessionRef.current = next;
@@ -180,14 +207,14 @@ export default function MatchSessionScreen() {
   }, [session?.isPaused, session?.startedAt, session?.accumulatedSeconds]);
 
   useEffect(() => {
-    if (!session || !initializedRef.current) return;
+    if (!session || !initializedRef.current || finishingRef.current) return;
 
-    const updated = {
+    const updated: ActiveMatch = {
       ...session,
       duration: getElapsed(session),
     };
 
-    saveActiveMatch(updated).catch((error) => {
+    queueActiveSave(updated).catch((error) => {
       console.error("Gagal menyimpan sesi:", error);
     });
   }, [session]);
@@ -222,7 +249,7 @@ export default function MatchSessionScreen() {
   };
 
   const undoScore = () => {
-    if (!session || session.isPaused || history.length === 0) return;
+    if (!session || session.isPaused || saving || history.length === 0) return;
 
     const lastAction = history[history.length - 1];
 
@@ -263,7 +290,7 @@ export default function MatchSessionScreen() {
     setElapsedSeconds(getElapsed(updated));
 
     try {
-      await saveActiveMatch(updated);
+      await queueActiveSave(updated);
     } catch (error) {
       console.error("Gagal menyimpan status jeda:", error);
       Alert.alert("Gagal", "Status pertandingan tidak berhasil disimpan.");
@@ -275,25 +302,46 @@ export default function MatchSessionScreen() {
   };
 
   const confirmFinishMatch = async () => {
-    if (!session || saving) return;
+    if (!session || saving || finishingRef.current) return;
+
+    finishingRef.current = true;
+    setSaving(true);
+    setShowFinishModal(false);
+
+    const endedAt = new Date().toISOString();
+    const duration = getElapsed(session);
+
+    const finalSession: ActiveMatch = {
+      ...session,
+      duration,
+      endedAt,
+    };
+
+    const result = {
+      id: finalSession.id,
+      endedAt,
+      game: finalSession.game,
+      type: finalSession.type,
+      matchName: finalSession.matchName,
+      mode: finalSession.mode,
+      scores: finalSession.scores,
+      participants: finalSession.participants,
+      duration: finalSession.duration,
+    };
 
     try {
-      setSaving(true);
-      setShowFinishModal(false);
+      // Tunggu seluruh autosave sebelumnya agar tidak menimpa proses penutupan.
+      await activeSaveQueueRef.current;
 
-      const duration = getElapsed(session);
+      // Simpan hasil final ke tabel matches beserta peserta, anggota tim, dan skor.
+      await saveCompletedMatch(result);
 
-      const result = {
-        id: session.id,
-        endedAt: new Date().toISOString(),
-        game: session.game,
-        type: session.type,
-        matchName: session.matchName,
-        mode: session.mode,
-        scores: session.scores,
-        participants: session.participants,
-        duration,
-      };
+      // Hapus sesi aktif hanya setelah hasil berhasil tersimpan.
+      await deleteActiveMatch();
+
+      initializedRef.current = false;
+      sessionRef.current = null;
+      setSession(null);
 
       router.replace({
         pathname: "/match-result" as any,
@@ -302,9 +350,13 @@ export default function MatchSessionScreen() {
         },
       });
     } catch (error) {
-      console.error(error);
+      console.error("Gagal menyelesaikan pertandingan:", error);
+      finishingRef.current = false;
       setSaving(false);
-      Alert.alert("Gagal", "Pertandingan tidak berhasil diakhiri.");
+      Alert.alert(
+        "Gagal Mengakhiri Pertandingan",
+        "Hasil pertandingan belum berhasil disimpan. Sesi tetap dipertahankan agar data skor tidak hilang. Periksa log error di terminal untuk detailnya.",
+      );
     }
   };
 
@@ -339,7 +391,11 @@ export default function MatchSessionScreen() {
             </Text>
           </View>
 
-          <Pressable style={styles.finishButton} onPress={finishMatch}>
+          <Pressable
+            style={styles.finishButton}
+            onPress={finishMatch}
+            disabled={saving}
+          >
             <Text style={styles.finishButtonText}>Akhiri</Text>
           </Pressable>
         </View>
@@ -366,6 +422,7 @@ export default function MatchSessionScreen() {
           <View style={styles.timerActions}>
             <Pressable
               onPress={togglePause}
+              disabled={saving}
               style={[
                 styles.pauseButton,
                 session.isPaused && styles.resumeButton,
@@ -395,13 +452,13 @@ export default function MatchSessionScreen() {
             <View style={styles.scoreCount}>
               <Ionicons name="people-outline" size={15} color={C.softGold} />
               <Text style={styles.scoreCountText}>
-                {initialTargets.length}{" "}
-                {session.mode === "team" ? "Tim" : "Pemain"}
+                {currentTargets.length}{" "}
+                {currentMode === "team" ? "Tim" : "Pemain"}
               </Text>
             </View>
           </View>
 
-          {initialTargets.map((target, index) => {
+          {currentTargets.map((target, index) => {
             const score = scores[target] || 0;
 
             return (
@@ -422,7 +479,7 @@ export default function MatchSessionScreen() {
                     <View style={styles.participantInfo}>
                       <Text style={styles.participantName}>{target}</Text>
 
-                      {session.mode === "team" && (
+                      {currentMode === "team" && (
                         <Text style={styles.memberCount}>
                           {(session.participants as Team[])[index]?.members
                             .length || 0}{" "}
@@ -442,11 +499,11 @@ export default function MatchSessionScreen() {
 
                 <View style={styles.scoreControl}>
                   <Pressable
-                    disabled={session.isPaused || score === 0}
+                    disabled={session.isPaused || saving || score === 0}
                     onPress={() => changeScore(target, -1)}
                     style={[
                       styles.scoreButton,
-                      (session.isPaused || score === 0) &&
+                      (session.isPaused || saving || score === 0) &&
                         styles.disabledButton,
                     ]}
                   >
@@ -466,12 +523,12 @@ export default function MatchSessionScreen() {
                   </View>
 
                   <Pressable
-                    disabled={session.isPaused}
+                    disabled={session.isPaused || saving}
                     onPress={() => changeScore(target, 1)}
                     style={[
                       styles.scoreButton,
                       styles.addScoreButton,
-                      session.isPaused && styles.disabledButton,
+                      (session.isPaused || saving) && styles.disabledButton,
                     ]}
                   >
                     <Ionicons name="add" size={25} color={C.text} />
@@ -484,10 +541,11 @@ export default function MatchSessionScreen() {
 
         <Pressable
           onPress={undoScore}
-          disabled={session.isPaused || history.length === 0}
+          disabled={session.isPaused || saving || history.length === 0}
           style={[
             styles.undoButton,
-            (session.isPaused || history.length === 0) && styles.undoDisabled,
+            (session.isPaused || saving || history.length === 0) &&
+              styles.undoDisabled,
           ]}
         >
           <Ionicons name="arrow-undo" size={18} color={C.secondaryText} />

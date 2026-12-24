@@ -231,25 +231,27 @@ const styles = StyleSheet.create({
 
   logoGlow: {
     position: "absolute",
-    width: 142,
-    height: 142,
-    borderRadius: 44,
+    width: 154,
+    height: 154,
+    borderRadius: 48,
     backgroundColor: Colors.emerald.primary,
     opacity: 0.12,
   },
 
   logoContainer: {
-    width: 112,
-    height: 112,
-    borderRadius: 32,
+    width: 124,
+    height: 124,
+    borderRadius: 36,
     overflow: "hidden",
     justifyContent: "center",
     alignItems: "center",
+    backgroundColor: Colors.background.primary,
   },
 
   logoImage: {
-    width: 112,
-    height: 112,
+    width: 148,
+    height: 148,
+    maxWidth: "none",
   },
 
   brand: {
@@ -291,6 +293,7 @@ const styles = StyleSheet.create({
     width: "100%",
     gap: 22,
     alignItems: "center",
+    marginBottom: 50,
   },
 
   button: {

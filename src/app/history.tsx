@@ -5,7 +5,6 @@ import {
   StyleSheet,
   FlatList,
   Pressable,
-  Alert,
   ActivityIndicator,
   StatusBar,
 } from "react-native";
@@ -18,7 +17,7 @@ import {
   getMatchById,
   deleteMatch,
   MatchHistoryItem,
-} from "../database";
+} from "../database/matches";
 
 import ConfirmModal from "../components/ui/ConfirmModal";
 
@@ -68,6 +67,20 @@ export default function HistoryScreen() {
   const [selectedMatch, setSelectedMatch] = useState<MatchHistoryItem | null>(
     null,
   );
+  const [notice, setNotice] = useState({
+    visible: false,
+    title: "",
+    message: "",
+    icon: "information-circle-outline" as keyof typeof Ionicons.glyphMap,
+  });
+
+  const showNotice = (
+    title: string,
+    message: string,
+    icon: keyof typeof Ionicons.glyphMap = "information-circle-outline",
+  ) => {
+    setNotice({ visible: true, title, message, icon });
+  };
 
   const loadHistory = useCallback(async () => {
     try {
@@ -78,9 +91,10 @@ export default function HistoryScreen() {
     } catch (error) {
       console.error(error);
 
-      Alert.alert(
+      showNotice(
         "Gagal Memuat Riwayat",
         "Terjadi kesalahan saat mengambil data pertandingan.",
+        "alert-circle-outline",
       );
     } finally {
       setLoading(false);
@@ -100,9 +114,10 @@ export default function HistoryScreen() {
       const result = await getMatchById(matchId);
 
       if (!result) {
-        Alert.alert(
+        showNotice(
           "Data Tidak Ditemukan",
           "Pertandingan ini tidak ditemukan di database.",
+          "search-outline",
         );
         return;
       }
@@ -116,9 +131,10 @@ export default function HistoryScreen() {
     } catch (error) {
       console.error(error);
 
-      Alert.alert(
+      showNotice(
         "Gagal Membuka Pertandingan",
         "Terjadi kesalahan saat mengambil detail pertandingan.",
+        "alert-circle-outline",
       );
     } finally {
       setOpeningId(null);
@@ -144,12 +160,11 @@ export default function HistoryScreen() {
       console.error(error);
       setSelectedMatch(null);
 
-      setTimeout(() => {
-        Alert.alert(
-          "Gagal Menghapus",
-          "Riwayat pertandingan tidak berhasil dihapus.",
-        );
-      }, 300);
+      showNotice(
+        "Gagal Menghapus",
+        "Riwayat pertandingan tidak berhasil dihapus.",
+        "alert-circle-outline",
+      );
     }
   };
 
@@ -270,6 +285,7 @@ export default function HistoryScreen() {
           contentContainerStyle={[
             styles.listContent,
             matches.length === 0 && styles.emptyList,
+            { paddingBottom: 100 + insets.bottom },
           ]}
           showsVerticalScrollIndicator={false}
           refreshing={loading}
@@ -338,6 +354,21 @@ export default function HistoryScreen() {
         danger
         onCancel={() => setSelectedMatch(null)}
         onConfirm={handleDeleteMatch}
+      />
+
+      <ConfirmModal
+        visible={notice.visible}
+        title={notice.title}
+        message={notice.message}
+        icon={notice.icon}
+        confirmText="Mengerti"
+        cancelText="Tutup"
+        onCancel={() =>
+          setNotice((current) => ({ ...current, visible: false }))
+        }
+        onConfirm={() =>
+          setNotice((current) => ({ ...current, visible: false }))
+        }
       />
     </View>
   );

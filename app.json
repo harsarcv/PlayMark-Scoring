@@ -1,4 +1,3 @@
-
 {
   "expo": {
     "name": "PLAYMARK",
@@ -14,7 +13,7 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#101A17",
-        "foregroundImage": "./assets/images/playmark-icon.png"
+        "foregroundImage": "./assets/images/playmark-adaptive-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.harsarcv.PLAYMARK"
@@ -30,7 +29,7 @@
         {
           "backgroundColor": "#101A17",
           "image": "./assets/images/playmark-splash.png",
-          "imageWidth": 220
+          "imageWidth": 260
         }
       ],
       "expo-font",

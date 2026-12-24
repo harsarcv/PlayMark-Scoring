@@ -10,6 +10,7 @@ type ConfirmModalProps = {
   cancelText?: string;
   icon: keyof typeof Ionicons.glyphMap;
   danger?: boolean;
+  showCancel?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -35,6 +36,7 @@ export default function ConfirmModal({
   cancelText = "Kembali",
   icon,
   danger = false,
+  showCancel = true,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -61,20 +63,23 @@ export default function ConfirmModal({
           <Text style={styles.message}>{message}</Text>
 
           <View style={styles.actions}>
-            <Pressable
-              onPress={onCancel}
-              style={({ pressed }) => [
-                styles.cancelButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.cancelText}>{cancelText}</Text>
-            </Pressable>
+            {showCancel && (
+              <Pressable
+                onPress={onCancel}
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.cancelText}>{cancelText}</Text>
+              </Pressable>
+            )}
 
             <Pressable
               onPress={onConfirm}
               style={({ pressed }) => [
                 styles.confirmButton,
+                !showCancel && styles.confirmButtonFull,
                 danger && styles.dangerButton,
                 pressed && styles.pressed,
               ]}
@@ -157,6 +162,9 @@ const styles = StyleSheet.create({
     backgroundColor: C.emerald,
     justifyContent: "center",
     alignItems: "center",
+  },
+  confirmButtonFull: {
+    flex: 1,
   },
   dangerButton: {
     backgroundColor: "#A84F47",
