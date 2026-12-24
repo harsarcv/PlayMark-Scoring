@@ -173,12 +173,12 @@ export default function MatchResultScreen() {
       </View>
 
       <ScrollView
-        style={styles.resultScroll}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + 28 },
+        style={[
+          styles.resultScroll,
+          { marginBottom: Math.max(insets.bottom, 36) },
         ]}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 }]}
       >
         {/* MATCH INFORMATION */}
         <View style={styles.matchInfoCard}>

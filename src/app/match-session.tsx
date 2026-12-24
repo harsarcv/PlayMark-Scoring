@@ -408,8 +408,9 @@ export default function MatchSessionScreen() {
       </View>
 
       <ScrollView
+        style={{ flex: 1, marginBottom: Math.max(insets.bottom, 36) }}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 }]}
       >
         <View style={styles.timerCard}>
           <View style={styles.timerLabel}>

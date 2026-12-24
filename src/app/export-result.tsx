@@ -582,10 +582,8 @@ export default function ExportResultScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + 28 },
-        ]}
+        style={{ flex: 1, marginBottom: Math.max(insets.bottom, 36) }}
+        contentContainerStyle={[styles.content, { paddingBottom: 24 }]}
         showsVerticalScrollIndicator={false}
       >
         {/* ORIENTATION */}
