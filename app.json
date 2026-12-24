@@ -11,6 +11,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#101A17",
         "foregroundImage": "./assets/images/playmark-adaptive-foreground.png"

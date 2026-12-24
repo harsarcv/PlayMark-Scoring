@@ -343,12 +343,6 @@ export default function HomeScreen() {
             </View>
           )}
         </View>
-
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            PLAYMARK · EVERY GAME. EVERY POINT.
-          </Text>
-        </View>
       </ScrollView>
 
       <View
